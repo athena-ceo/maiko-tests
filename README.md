@@ -3,7 +3,8 @@
 Tests for [Maiko](https://github.com/Interlisp/maiko), the virtual machine that runs
 [Medley Interlisp](https://interlisp.org/). They run any Maiko build headless and say, test by
 test, whether the emulator behaves: how it starts, idles, saves its image, reads and writes
-files, runs subprocesses, uses its NetHub network, and how it stops.
+files, runs subprocesses, uses its NetHub network, how it stops, and whether its instructions
+compute what they did in 2022 (the Medley project's own opcode tests).
 
 Maiko has no automated tests of its own: its GitHub build checks that it compiles. The Medley
 project's test cases ([Interlisp/test](https://github.com/Interlisp/test)) are mostly about the
@@ -53,6 +54,21 @@ its issue.
 | `nethub.echo` | a Medley joins a NetHub and gets replies to XNS Echo requests |
 | `nethub.rejoin` | after the hub restarts, `(RESTART.ETHER)` puts the Medley back on it |
 | `nethub.rejoin.behind-proxy` | the same when the hub is reached through a proxy that keeps the connection half open |
+| `opcodes.*` (84 tests) | the Medley project's opcode tests pass: see below |
+
+### The opcode tests
+
+The Medley project's [Interlisp/test](https://github.com/Interlisp/test) holds a self-checking
+file of instruction-set tests, `maiko/auto/OPCODES.TEST`: BITBLT against a simulation of the
+Mesa PrincOps, the stack opcodes and their fallbacks, unwinding, closures, free-variable lookup,
+array reads and writes for every element type, boxed and unboxed arithmetic, and the
+transcendental functions. Its compiled form (2022) carries the values each "verified" test gave
+when it was compiled, so those compare the emulator under test with the one of 2022.
+
+That repository has no licence, so its files are not copied here: the runner fetches
+`OPCODES.DFASL`, `OPCODES.TEST` and the harness `tools/DO-TEST.DFASL` at a pinned commit into
+`~/.cache/maiko-tests/`. One Medley loads them; each test in the file is reported on its own line
+as `opcodes.<name>`, from that one run.
 
 The NetHub tests run their own hub (`mt/hub.py`), which repeats frames between machines like
 Maiko's NetHub and also answers XNS Echo requests addressed to its own MAC address.
@@ -65,6 +81,19 @@ Maiko's NetHub and also answers XNS Echo requests addressed to its own MAC addre
 | `nethub.rejoin.behind-proxy` | [Interlisp/medley#2821](https://github.com/Interlisp/medley/issues/2821): reading end of file from the hub does not close the connection, so `(RESTART.ETHER)` never reconnects |
 
 Each was checked against an emulator built with the fix described in its issue: the test passes.
+
+Three opcode tests failed already in Interlisp/test's saved results of 2022 and still do; none is
+reported upstream yet:
+
+| Test | What is known |
+|---|---|
+| `opcodes.bitblt-diagonals` | BITBLT's result differs from the PrincOps simulation from a width of 1; not yet investigated |
+| `opcodes.bitblt-sloped-lines` | the same family; not yet investigated |
+| `opcodes.error/0` | probably the test, not the emulator: compiled, the division's value is unused and dropped, so nothing divides by zero; the same division with its value used signals the error |
+
+The summary counts these as known. As a check that the opcode tests see what they claim, an
+emulator built with its unboxed float addition made deliberately wrong (by 1.0) fails
+`opcodes.ub+` and nothing else.
 `nethub.rejoin` passes on the stock emulator because, when the hub closes the connection
 outright, the Medley's own traffic soon fails to send and that closes it; through a proxy,
 sending keeps succeeding and only end of file could tell.
@@ -75,7 +104,7 @@ sending keeps succeeding and only end of file could tell.
     mt/harness.py    displays, Medley runs, results, clean-up
     mt/hub.py        the NetHub with its echo server
     mt/xwd.py        screenshots of a virtual display, as PNG
-    tests/           the tests, one module per area
+    tests/           the tests, one module per area (test_opcodes.py fetches Interlisp/test's files)
 
 A test is a Python function registered with `@test`. It starts Medleys through its context
 (`ctx.medley(script)`), each on its own virtual display, with its own id and its own
@@ -86,5 +115,6 @@ with SIGKILL when it ends.
 
 ## Status
 
-Tested on macOS (Apple silicon) with Medley release 260810. Linux and the SDL display, the
-instruction-set tests and a GitHub build come next.
+Tested on macOS (Apple silicon) with Medley release 260810: 93 pass, and the 5 that fail are the
+known ones above. Next: a corpus of small programs whose output is compared between two emulator
+builds, Linux and the SDL display, and a GitHub build.

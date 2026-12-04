@@ -6,6 +6,18 @@
 
 ### 2026-12-04
 
+- **The instruction set: Medley's own opcode tests, run headless** (`tests/test_opcodes.py`).
+  Interlisp/test's `OPCODES.DFASL` and its harness `DO-TEST.DFASL` are fetched at a pinned
+  commit into `~/.cache/maiko-tests/` (that repository has no licence, so nothing is copied
+  here), one Medley loads them, and each of the file's 84 tests is reported as `opcodes.<name>`.
+  On Medley 260810 / Maiko 260319: 81 pass; BITBLT-DIAGONALS, BITBLT-SLOPED-LINES and ERROR/0 fail,
+  as in Interlisp/test's saved results of 2022. An emulator built with one unboxed float addition
+  made deliberately wrong fails exactly `opcodes.ub+`.
+- **Two harness fixes.** Every script starts with `(PAGEHEIGHT 0)`: once output filled the Exec
+  window, Medley held it there until a click and the run stopped. A display counts as up only once
+  Xvfb accepts a connection, not when its socket file appears (one Medley failed to open its display).
+- Each test's results directory has a name safe for any test (`opcodes.error/0` → `opcodes.error_0`).
+
 - **The runner and the first tests.** `./run` starts Medley headless (Xvfb), one display, id and
   `LOGINDIR` per test, loads an Interlisp script at start-up, reads the results it writes, keeps a
   screenshot of a failing test's screen, and kills every emulator it started with SIGKILL.

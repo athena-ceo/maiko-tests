@@ -11,6 +11,7 @@ import pty
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import threading
 import time
@@ -103,9 +104,17 @@ class Display:
         self.proc = subprocess.Popen([cfg.xvfb, self.name, "-screen", "0", "1280x1024x24", "-nolisten", "tcp"],
                                      stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
+        # The socket file appears before Xvfb accepts on it: a Medley started in between could not
+        # open its display.  Wait until a connection is accepted.
+        sock = f"/tmp/.X11-unix/X{n}"
         for _ in range(100):
-            if Path(f"/tmp/.X11-unix/X{n}").exists():
-                return
+            if Path(sock).exists():
+                try:
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+                        c.connect(sock)
+                    return
+                except OSError:
+                    pass
             if self.proc.poll() is not None:
                 raise Fail(f"Xvfb {self.name} did not start (see xvfb.log)")
             time.sleep(0.1)
@@ -122,7 +131,10 @@ class Display:
 
 # --- a Medley run ----------------------------------------------------------------------------
 
+# (PAGEHEIGHT 0): otherwise, once a script's output fills the Exec window, Medley holds it there
+# until someone clicks, and the run stops for ever without using the CPU.
 PRELUDE = """(DEFINE-FILE-INFO :PACKAGE "INTERLISP" :READTABLE "INTERLISP" :BASE 10)
+(PAGEHEIGHT 0)
 (DEFINEQ
 (MT.EMIT (LAMBDA (KEY VAL)
   (PROG ((S (OPENSTREAM (UNIX-GETENV (QUOTE MTOUT)) (QUOTE APPEND))))
@@ -283,7 +295,7 @@ def run_counter():
 class Context:
     def __init__(self, cfg, name, run_tag):
         self.cfg, self.name = cfg, name
-        self.work = cfg.results / run_tag / name
+        self.work = cfg.results / run_tag / re.sub(r"[^A-Za-z0-9._+-]", "_", name)  # opcodes.error/0
         self.work.mkdir(parents=True, exist_ok=True)
         self.prefix = f"mt{os.getpid()}x{run_counter()}"  # letters and digits only: medley drops other characters from an id
         self._medleys, self._displays = [], []
