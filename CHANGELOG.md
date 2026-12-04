@@ -6,6 +6,11 @@
 
 ### 2026-12-05
 
+- **`docs/USING.md`**, for a Maiko developer: what to install, running against one's own build,
+  comparing a build before and after a change, reading the results, adding a test or a program
+  (the example test in it was run). **`docs/BACKLOG.md`**: Linux, SDL, GitHub Actions, JUnit,
+  tests to add (stack overflow, long file names, …), the known failures to look into, the C
+  layer, and offering the suite to the Medley project.
 - **Comparison between builds** (`tests/test_compare.py`, `corpus/`). Ten small programs (integers,
   bignums, floats, recursion, garbage collection, strings, sequences, control, bitmaps, Interlisp
   functions) run on the build under test and on a reference build (`--reference`, default the

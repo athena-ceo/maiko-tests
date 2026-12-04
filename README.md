@@ -17,6 +17,10 @@ as a program.
 > when a test finds a bug, the bug is reported to the Medley project in words and left to its
 > maintainers.
 
+**Working on Maiko?** [docs/USING.md](docs/USING.md) explains how to run the suite against your
+own build, compare a build before and after a change, read the results, and add a test or a
+program. [docs/BACKLOG.md](docs/BACKLOG.md) lists what is planned and what is still open.
+
 ## Running it
 
 Needs Python 3 (standard library only), a Medley release, and Xvfb: on a Mac, XQuartz provides
