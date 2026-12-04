@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Athena Decision Systems SAS. MIT License (see LICENSE).
+"""Run the Maiko test suite against an emulator build.
+
+    ./run [--medley DIR] [--maiko DIR] [--nethub-maiko DIR] [--only NAME ...] [--list]
+
+--medley        a Medley release's medley/ directory (default: the newest ~/medley-*/medley)
+--maiko         the emulator build under test: a directory holding <os>.<arch>/ldex
+                (default: the release's own, MEDLEY/../maiko)
+--nethub-maiko  an emulator built with NetHub support, for the NetHub tests
+                (default: MEDLEY/../maiko-nethub if present)
+--only          run only the tests whose names start with one of these
+--list          list the tests and exit
+
+Each test prints PASS or FAIL with its reason.  Results, logs and Medley's own files go to
+results/<time>/<test>/.  Exit status: 0 all passed, 1 a test failed, 2 a usage problem.
+"""
+import argparse
+import importlib
+import pkgutil
+import sys
+import time
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mt import harness  # noqa: E402
+import tests  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--medley", default=None)
+    ap.add_argument("--maiko", default=None)
+    ap.add_argument("--nethub-maiko", default=None)
+    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--list", action="store_true")
+    a = ap.parse_args()
+
+    for mod in pkgutil.iter_modules(tests.__path__):
+        importlib.import_module(f"tests.{mod.name}")
+    chosen = [t for t in harness.TESTS if not a.only or any(t[0].startswith(p) for p in a.only)]
+    if a.list:
+        for name, _, issue in chosen:
+            print(name + (f"   (known bug: {issue})" if issue else ""))
+        return 0
+
+    medley = Path(a.medley) if a.medley else harness.default_medley()
+    if not medley or not (medley / "medley").exists():
+        print("no Medley release found: give --medley DIR (a release's medley/ directory)", file=sys.stderr)
+        return 2
+    maiko = Path(a.maiko) if a.maiko else medley.parent / "maiko"
+    nethub = a.nethub_maiko or (medley.parent / "maiko-nethub" if (medley.parent / "maiko-nethub").exists() else None)
+    cfg = harness.Config(medley, maiko, nethub, Path(__file__).resolve().parent / "results")
+    tag = time.strftime("%Y%m%d-%H%M%S")
+    print(f"Medley {medley}\nMaiko  {maiko}\nNetHub {nethub or '(none)'}\nResults results/{tag}/\n")
+
+    failed = []
+    for name, fn, issue in chosen:
+        ctx = harness.Context(cfg, name, tag)
+        t0 = time.time()
+        try:
+            try:
+                fn(ctx)
+                verdict, why = "PASS", ""
+            except harness.Fail as e:
+                verdict, why = "FAIL", str(e)
+            except Exception:  # a bug in the test itself
+                verdict, why = "FAIL", "the test crashed:\n" + traceback.format_exc()
+            if verdict == "FAIL":
+                for shot in ctx.snapshots():
+                    ctx.note(f"screen: {shot}")
+        finally:
+            ctx.close()
+        secs = time.time() - t0
+        line = f"{verdict}  {name}  ({secs:.0f} s)"
+        if why:
+            line += f"\n      {why}"
+            if issue:
+                line += f"\n      known bug: {issue}"
+        for n in ctx.notes:
+            line += f"\n      {n}"
+        print(line, flush=True)
+        if verdict == "FAIL":
+            failed.append((name, issue))
+
+    known = [n for n, i in failed if i]
+    print(f"\n{len(chosen) - len(failed)} passed, {len(failed)} failed"
+          + (f" ({len(known)} of them known bugs)" if known else ""))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
