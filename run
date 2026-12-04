@@ -2,13 +2,15 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. MIT License (see LICENSE).
 """Run the Maiko test suite against an emulator build.
 
-    ./run [--medley DIR] [--maiko DIR] [--nethub-maiko DIR] [--only NAME ...] [--list]
+    ./run [--medley DIR] [--maiko DIR] [--nethub-maiko DIR] [--reference DIR] [--only NAME ...] [--list]
 
 --medley        a Medley release's medley/ directory (default: the newest ~/medley-*/medley)
 --maiko         the emulator build under test: a directory holding <os>.<arch>/ldex
                 (default: the release's own, MEDLEY/../maiko)
 --nethub-maiko  an emulator built with NetHub support, for the NetHub tests
                 (default: MEDLEY/../maiko-nethub if present)
+--reference     the emulator the compare.* tests hold the build under test to
+                (default: the release's own, MEDLEY/../maiko)
 --only          run only the tests whose names start with one of these
 --list          list the tests and exit
 
@@ -33,6 +35,7 @@ def main():
     ap.add_argument("--medley", default=None)
     ap.add_argument("--maiko", default=None)
     ap.add_argument("--nethub-maiko", default=None)
+    ap.add_argument("--reference", default=None)
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
@@ -51,9 +54,10 @@ def main():
         return 2
     maiko = Path(a.maiko) if a.maiko else medley.parent / "maiko"
     nethub = a.nethub_maiko or (medley.parent / "maiko-nethub" if (medley.parent / "maiko-nethub").exists() else None)
-    cfg = harness.Config(medley, maiko, nethub, Path(__file__).resolve().parent / "results")
+    cfg = harness.Config(medley, maiko, nethub, Path(__file__).resolve().parent / "results", a.reference)
     tag = time.strftime("%Y%m%d-%H%M%S")
-    print(f"Medley {medley}\nMaiko  {maiko}\nNetHub {nethub or '(none)'}\nResults results/{tag}/\n")
+    print(f"Medley {medley}\nMaiko  {maiko}\nNetHub {nethub or '(none)'}\nReference {cfg.reference}\n"
+          f"Results results/{tag}/\n")
 
     failed = []
     for name, fn, issue in chosen:

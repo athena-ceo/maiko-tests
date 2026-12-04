@@ -39,9 +39,10 @@ def test(name, issue=None):
 # --- configuration -------------------------------------------------------------------------
 
 class Config:
-    def __init__(self, medley, maiko, nethub_maiko, results):
+    def __init__(self, medley, maiko, nethub_maiko, results, reference=None):
         self.medley = Path(medley)              # a Medley release's medley/ directory
         self.maiko = Path(maiko)                # the emulator build under test
+        self.reference = Path(reference) if reference else self.medley.parent / "maiko"   # for compare.*
         self.nethub_maiko = Path(nethub_maiko) if nethub_maiko else None
         self.results = Path(results)
         self.xvfb = shutil.which("Xvfb") or "/opt/X11/bin/Xvfb"
@@ -127,6 +128,11 @@ class Display:
         if self.proc.poll() is None:
             self.proc.kill()
             self.proc.wait()
+        # Killed, Xvfb leaves its lock file and socket: remove them, or every run takes up one
+        # more display number until none is left.
+        n = self.name[1:]
+        for p in (f"/tmp/.X{n}-lock", f"/tmp/.X11-unix/X{n}"):
+            Path(p).unlink(missing_ok=True)
 
 
 # --- a Medley run ----------------------------------------------------------------------------

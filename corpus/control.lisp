@@ -1,0 +1,46 @@
+(DEFINE-FILE-INFO :PACKAGE "XCL-USER" :READTABLE "XCL" :BASE 10)
+;; Copyright (c) 2026 Athena Decision Systems SAS. MIT License (see LICENSE).
+;; Closures, multiple values, keyword arguments, non-local exits, conditions and
+;; UNWIND-PROTECT, interpreted and compiled.
+
+(defun show (label value) (format t "~A: ~S~%" label value))
+
+(defun make-counter (start) (let ((n start)) (list #'(lambda () (incf n)) #'(lambda () n))))
+(defun adders () (let (l) (dotimes (i 5 (mapcar #'(lambda (f) (funcall f 100)) (nreverse l)))
+                            (let ((j i)) (push #'(lambda (x) (+ x j)) l)))))
+(defun keys (a &optional (b 2) &key (c 3) (d (* a 10)) &allow-other-keys) (list a b c d))
+(defun many-values () (values 1 2 3 4 5 6 7 8 9 10 11 12))
+(defun blocks (n) (block outer (dotimes (i 100) (when (= i n) (return-from outer (list :found i)))) :none))
+(defun tags (n) (let ((i 0) (acc nil)) (tagbody top (push i acc) (incf i) (when (< i n) (go top))) acc))
+(defun conditions ()
+  (list (handler-case (/ 1 0) (error () :division))
+        (handler-case (car 5) (error () :car-of-number))
+        (handler-case (error "custom ~D" 42) (simple-error (c) (format nil "~A" c)))
+        (handler-case (funcall 'no-such-function-anywhere) (error () :undefined))
+        (handler-case (signal 'simple-condition) (condition () :signalled))
+        (ignore-errors (/ 1 0))
+        (let ((log nil)) (catch 'x (unwind-protect (throw 'x 1) (push :cleanup log))) log)
+        (let ((log nil))
+          (handler-case (unwind-protect (unwind-protect (error "e") (push 1 log)) (push 2 log)) (error () (push 3 log)))
+          log)))
+
+(defun run-all ()
+  (destructuring-bind (inc get) (make-counter 10)
+    (funcall inc) (funcall inc) (show 'counter (list (funcall get) (funcall inc))))
+  (show 'adders (adders))
+  (show 'keys (list (keys 1) (keys 1 5) (keys 1 5 :d 9) (keys 1 5 :c 0 :other 1)))
+  (show 'values (list (multiple-value-list (many-values)) (multiple-value-call #'+ (values 1 2) (values 3 4)) (multiple-value-bind (a b) (floor 17 5) (list a b))))
+  (show 'blocks (list (blocks 7) (blocks 200)))
+  (show 'tags (tags 6))
+  (show 'flet (flet ((sq (x) (* x x))) (labels ((f (n) (if (zerop n) 0 (+ (sq n) (f (1- n)))))) (f 10))))
+  (show 'conditions (conditions))
+  (show 'case (mapcar #'(lambda (x) (case x (1 :one) ((2 3) :few) (t :many))) '(1 2 3 4)))
+  (show 'typecase (mapcar #'(lambda (x) (typecase x (integer :int) (float :float) (string :string) (t :other))) (list 1 1.0 "s" 'a)))
+  (show 'do (do ((i 0 (1+ i)) (acc nil (cons i acc))) ((= i 5) acc))))
+
+(run-all)
+(dolist (f '(make-counter adders keys many-values blocks tags conditions run-all))
+  (show (list 'compile f) (handler-case (progn (compile f) :ok) (error (c) (princ-to-string c)))))
+(format t "~&-- compiled --~%")
+(run-all)
+IL:STOP

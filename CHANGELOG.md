@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### 2026-12-05
+
+- **Comparison between builds** (`tests/test_compare.py`, `corpus/`). Ten small programs (integers,
+  bignums, floats, recursion, garbage collection, strings, sequences, control, bitmaps, Interlisp
+  functions) run on the build under test and on a reference build (`--reference`, default the
+  release's emulator), two Medleys side by side; each output must match byte for byte, reported as
+  `compare.<program>`. A run stuck for three minutes is stopped and its screen kept. All ten print
+  the same on two runs of the release emulator; a build with a slightly wrong float addition fails
+  three of them.
+- **Harness:** a killed Xvfb's lock file and socket are removed (they had used up display numbers up
+  to :185).
+
 ### 2026-12-04
 
 - **The instruction set: Medley's own opcode tests, run headless** (`tests/test_opcodes.py`).

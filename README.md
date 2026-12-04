@@ -4,7 +4,8 @@ Tests for [Maiko](https://github.com/Interlisp/maiko), the virtual machine that 
 [Medley Interlisp](https://interlisp.org/). They run any Maiko build headless and say, test by
 test, whether the emulator behaves: how it starts, idles, saves its image, reads and writes
 files, runs subprocesses, uses its NetHub network, how it stops, and whether its instructions
-compute what they did in 2022 (the Medley project's own opcode tests).
+compute what they did in 2022 (the Medley project's own opcode tests), and whether two builds
+print the same results for a corpus of small programs.
 
 Maiko has no automated tests of its own: its GitHub build checks that it compiles. The Medley
 project's test cases ([Interlisp/test](https://github.com/Interlisp/test)) are mostly about the
@@ -55,6 +56,7 @@ its issue.
 | `nethub.rejoin` | after the hub restarts, `(RESTART.ETHER)` puts the Medley back on it |
 | `nethub.rejoin.behind-proxy` | the same when the hub is reached through a proxy that keeps the connection half open |
 | `opcodes.*` (84 tests) | the Medley project's opcode tests pass: see below |
+| `compare.*` (10 tests) | each program in `corpus/` prints the same on the build under test as on a reference build: see below |
 
 ### The opcode tests
 
@@ -69,6 +71,35 @@ That repository has no licence, so its files are not copied here: the runner fet
 `OPCODES.DFASL`, `OPCODES.TEST` and the harness `tools/DO-TEST.DFASL` at a pinned commit into
 `~/.cache/maiko-tests/`. One Medley loads them; each test in the file is reported on its own line
 as `opcodes.<name>`, from that one run.
+
+### Comparing two builds
+
+`corpus/` holds small programs in Common Lisp (with `IL:` for Interlisp's own functions), one
+file each: integers across Medley's three representations, bignums and ratios, floats and the
+transcendental functions, recursion and non-local exits, the garbage collector (a structure kept
+while much more is allocated and dropped), strings thin and fat with FORMAT and the reader,
+sequences and arrays of every element type with hash tables, closures and conditions, bitmaps
+drawn with BITBLT, lines and text (printed as a hash of every row), and Interlisp's list,
+property and atom functions. Most run interpreted, then compiled.
+
+Nobody wrote their expected output. Each program runs on the build under test and on a
+reference build (`--reference DIR`, by default the release's own emulator), the two Medleys side
+by side, and the outputs must be the same byte for byte; a difference is reported with its first
+lines. When the build under test is the reference, it is held to a second run of itself, which
+checks that the programs print the same thing every time. A run that finishes no program for
+three minutes is stopped and its screen kept.
+
+As a check, an emulator built with its floating-point addition made wrong by 2 parts in ten
+million above 1,000 fails `compare.floats`, `compare.integers` and `compare.bignums` (and the
+opcode tests `int+`, `float+` and `mixed+`); one with an error in an unboxed float instruction no
+program uses fails only `opcodes.ub+`.
+
+Writing the programs taught a few things about Medley worth knowing when adding one: an
+interpreted recursion overflows the stack between 100 and 150 calls deep, a compiled one between
+2,000 and 3,000, and a stack overflow does not return as an error; a float operation that
+overflows signals an error; arrays print with their address, so a program prints them as lists;
+the compiler does not compile a function with nested HANDLER-CASE and UNWIND-PROTECT
+(`control.lisp` prints the message); and a file must end with `IL:STOP`.
 
 The NetHub tests run their own hub (`mt/hub.py`), which repeats frames between machines like
 Maiko's NetHub and also answers XNS Echo requests addressed to its own MAC address.
@@ -91,7 +122,12 @@ reported upstream yet:
 | `opcodes.bitblt-sloped-lines` | the same family; not yet investigated |
 | `opcodes.error/0` | probably the test, not the emulator: compiled, the division's value is unused and dropped, so nothing divides by zero; the same division with its value used signals the error |
 
-The summary counts these as known. As a check that the opcode tests see what they claim, an
+The summary counts these as known.
+
+Noticed while writing the corpus, not a Maiko matter and not reported yet: Medley's `ROUND` of
+two integers is wrong once the quotient passes about 2^24 — `(round 2147483648 3)` gives 715827904
+and -64, where 715827883 and -1 are right; `FLOOR`, `CEILING` and `TRUNCATE` are right.
+`compare.integers` prints it, so a build that fixes it will show as a difference. As a check that the opcode tests see what they claim, an
 emulator built with its unboxed float addition made deliberately wrong (by 1.0) fails
 `opcodes.ub+` and nothing else.
 `nethub.rejoin` passes on the stock emulator because, when the hub closes the connection
@@ -105,6 +141,7 @@ sending keeps succeeding and only end of file could tell.
     mt/hub.py        the NetHub with its echo server
     mt/xwd.py        screenshots of a virtual display, as PNG
     tests/           the tests, one module per area (test_opcodes.py fetches Interlisp/test's files)
+    corpus/          the programs compare.* runs on two builds
 
 A test is a Python function registered with `@test`. It starts Medleys through its context
 (`ctx.medley(script)`), each on its own virtual display, with its own id and its own
@@ -115,6 +152,5 @@ with SIGKILL when it ends.
 
 ## Status
 
-Tested on macOS (Apple silicon) with Medley release 260810: 93 pass, and the 5 that fail are the
-known ones above. Next: a corpus of small programs whose output is compared between two emulator
-builds, Linux and the SDL display, and a GitHub build.
+Tested on macOS (Apple silicon) with Medley release 260810: 103 pass, and the 5 that fail are the
+known ones above. Next: Linux and the SDL display, and a GitHub build.
