@@ -12,8 +12,10 @@ project's test cases ([Interlisp/test](https://github.com/Interlisp/test)) are m
 Lisp language and are run by hand inside Medley. This suite tests the emulator from the outside,
 as a program.
 
-> **How this was written.** The code here was written with AI assistance (Anthropic's Claude),
-> and every test is read and accepted by a person before it is added. It changes no Maiko code:
+> **How this was written.** The code and the tests here were written by an AI (Anthropic's
+> Claude), directed by a person; do not assume each test has been reviewed by a person. Tests
+> are checked by running them: against the release, against builds carrying a known fix, and,
+> for the instruction-set and comparison tests, against builds broken on purpose. It changes no Maiko code:
 > when a test finds a bug, the bug is reported to the Medley project in words and left to its
 > maintainers.
 

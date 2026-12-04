@@ -6,6 +6,9 @@
 
 ### 2026-12-05
 
+- **README: how this was written, corrected.** It said every test is read and accepted by a person; it
+  now says the code and tests were written by an AI, directed by a person, not reviewed test by test,
+  and checked by running them against good, fixed and deliberately broken builds.
 - **`docs/USING.md`**, for a Maiko developer: what to install, running against one's own build,
   comparing a build before and after a change, reading the results, adding a test or a program
   (the example test in it was run). **`docs/BACKLOG.md`**: Linux, SDL, GitHub Actions, JUnit,

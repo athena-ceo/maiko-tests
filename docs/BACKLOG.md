@@ -69,6 +69,6 @@ running image, so this stays small.
 
 The suite is meant to be useful to Maiko's maintainers. Whether it should move under the
 Interlisp organisation, be linked from Maiko's README, or stay here and be run by Maiko's CI is
-for them to say. It was written with AI assistance and every test is read by a person before
-it is added; the README says so, in line with the project's discussion of AI contributions
-(Interlisp/medley#2612).
+for them to say. It was written by an AI, directed by a person, and its tests are not
+individually reviewed by a person; the README says so, which bears on the project's discussion
+of AI contributions (Interlisp/medley#2612).
